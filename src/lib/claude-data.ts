@@ -1,0 +1,375 @@
+import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, copyFileSync, unlinkSync } from "fs";
+import { join } from "path";
+
+const HOME = process.env.HOME || process.env.USERPROFILE || "";
+const CLAUDE_DIR = join(HOME, ".claude");
+const CLAUDE_JSON = join(HOME, ".claude.json");
+const REGISTRY_PATH = join(CLAUDE_DIR, "agent-registry.json");
+const AGENTS_DIR = join(CLAUDE_DIR, "agents");
+
+export interface DailyActivity {
+  date: string;
+  messageCount: number;
+  sessionCount: number;
+  toolCallCount: number;
+}
+
+export interface ModelUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadInputTokens: number;
+  cacheCreationInputTokens: number;
+  webSearchRequests: number;
+  costUSD: number;
+}
+
+export interface StatsCache {
+  version: number;
+  lastComputedDate: string;
+  dailyActivity: DailyActivity[];
+  dailyModelTokens: { date: string; tokensByModel: Record<string, number> }[];
+  modelUsage: Record<string, ModelUsage>;
+  totalSessions: number;
+  totalMessages: number;
+  longestSession: {
+    sessionId: string;
+    duration: number;
+    messageCount: number;
+    timestamp: string;
+  };
+  firstSessionDate: string;
+  hourCounts: Record<string, number>;
+}
+
+export interface McpServer {
+  type: "stdio" | "http";
+  command?: string;
+  args?: string[];
+  url?: string;
+  env?: Record<string, string>;
+}
+
+export interface AgentConfig {
+  name: string;
+  description: string;
+  model: string;
+  tools: string;
+  filename: string;
+}
+
+export interface SkillConfig {
+  name: string;
+  description: string;
+  filename: string;
+}
+
+export interface TeamTemplate {
+  name: string;
+  description: string;
+  members: { name: string; agentType: string; model: string; role: string }[];
+  filename: string;
+}
+
+function safeReadJson<T>(path: string, fallback: T): T {
+  try {
+    if (!existsSync(path)) return fallback;
+    return JSON.parse(readFileSync(path, "utf-8"));
+  } catch {
+    return fallback;
+  }
+}
+
+function safeReadText(path: string): string {
+  try {
+    if (!existsSync(path)) return "";
+    return readFileSync(path, "utf-8");
+  } catch {
+    return "";
+  }
+}
+
+export function getStatsCache(): StatsCache | null {
+  return safeReadJson(join(CLAUDE_DIR, "stats-cache.json"), null);
+}
+
+export function getMcpServers(): Record<string, McpServer> {
+  const config = safeReadJson<Record<string, unknown>>(CLAUDE_JSON, {});
+  return (config.mcpServers as Record<string, McpServer>) || {};
+}
+
+export function getAgents(): AgentConfig[] {
+  const agentsDir = join(CLAUDE_DIR, "agents");
+  if (!existsSync(agentsDir)) return [];
+
+  return readdirSync(agentsDir)
+    .filter((f) => f.endsWith(".md"))
+    .map((filename) => {
+      const content = safeReadText(join(agentsDir, filename));
+      const frontmatter = parseFrontmatter(content);
+      return {
+        name: frontmatter.name || filename.replace(".md", ""),
+        description: frontmatter.description || "",
+        model: frontmatter.model || "inherit",
+        tools: frontmatter.tools || "all",
+        filename,
+      };
+    });
+}
+
+export function getSkills(): SkillConfig[] {
+  const commandsDir = join(CLAUDE_DIR, "commands");
+  if (!existsSync(commandsDir)) return [];
+
+  return readdirSync(commandsDir)
+    .filter((f) => f.endsWith(".md"))
+    .map((filename) => {
+      const content = safeReadText(join(commandsDir, filename));
+      const frontmatter = parseFrontmatter(content);
+      return {
+        name: frontmatter.name || filename.replace(".md", ""),
+        description: frontmatter.description || "",
+        filename,
+      };
+    });
+}
+
+export function getTeamTemplates(): TeamTemplate[] {
+  const templatesDir = join(CLAUDE_DIR, "team-templates");
+  if (!existsSync(templatesDir)) return [];
+
+  return readdirSync(templatesDir)
+    .filter((f) => f.endsWith(".json"))
+    .map((filename) => {
+      const data = safeReadJson<TeamTemplate>(join(templatesDir, filename), {
+        name: filename.replace(".json", ""),
+        description: "",
+        members: [],
+        filename,
+      });
+      return { ...data, filename };
+    });
+}
+
+export function getActiveTeams(): { name: string; memberCount: number; lastModified: string }[] {
+  const teamsDir = join(CLAUDE_DIR, "teams");
+  if (!existsSync(teamsDir)) return [];
+
+  return readdirSync(teamsDir)
+    .filter((d) => {
+      const configPath = join(teamsDir, d, "config.json");
+      return existsSync(configPath);
+    })
+    .map((d) => {
+      const configPath = join(teamsDir, d, "config.json");
+      const config = safeReadJson<{ members?: unknown[] }>(configPath, {});
+      const stat = statSync(configPath);
+      return {
+        name: d,
+        memberCount: Array.isArray(config.members) ? config.members.length : 0,
+        lastModified: stat.mtime.toISOString(),
+      };
+    });
+}
+
+export function getClaudeMd(): string {
+  return safeReadText(join(CLAUDE_DIR, "CLAUDE.md"));
+}
+
+export function getSettings(): Record<string, unknown> {
+  return safeReadJson(join(CLAUDE_DIR, "settings.json"), {});
+}
+
+export function getSessionHistory(limit = 20): { display: string; timestamp: number; project: string; sessionId: string }[] {
+  const historyPath = join(CLAUDE_DIR, "history.jsonl");
+  if (!existsSync(historyPath)) return [];
+
+  const content = safeReadText(historyPath);
+  const lines = content.trim().split("\n").filter(Boolean);
+  const recent = lines.slice(-limit);
+
+  return recent.map((line) => {
+    try {
+      return JSON.parse(line);
+    } catch {
+      return { display: "", timestamp: 0, project: "", sessionId: "" };
+    }
+  }).reverse();
+}
+
+export function computeMetrics(stats: StatsCache) {
+  const opusUsage = stats.modelUsage["claude-opus-4-6"];
+  const sonnetUsage = stats.modelUsage["claude-sonnet-4-20250514"];
+
+  const opusCacheReads = opusUsage?.cacheReadInputTokens || 0;
+  const opusCacheCreates = opusUsage?.cacheCreationInputTokens || 0;
+  const opusCacheHitRate = opusCacheReads + opusCacheCreates > 0
+    ? (opusCacheReads / (opusCacheReads + opusCacheCreates)) * 100
+    : 0;
+
+  const sonnetCacheReads = sonnetUsage?.cacheReadInputTokens || 0;
+  const sonnetCacheCreates = sonnetUsage?.cacheCreationInputTokens || 0;
+  const sonnetCacheHitRate = sonnetCacheReads + sonnetCacheCreates > 0
+    ? (sonnetCacheReads / (sonnetCacheReads + sonnetCacheCreates)) * 100
+    : 0;
+
+  // Estimate costs (subscription users get costUSD=0, so we calculate)
+  const opusCost = opusUsage
+    ? (opusUsage.inputTokens * 15 + opusUsage.outputTokens * 75 + opusCacheReads * 1.5 + opusCacheCreates * 18.75) / 1_000_000
+    : 0;
+  const sonnetCost = sonnetUsage
+    ? (sonnetUsage.inputTokens * 3 + sonnetUsage.outputTokens * 15 + sonnetCacheReads * 0.3 + sonnetCacheCreates * 3.75) / 1_000_000
+    : 0;
+
+  const totalMessages = stats.totalMessages;
+  const totalSessions = stats.totalSessions;
+  const avgMessagesPerSession = totalSessions > 0 ? Math.round(totalMessages / totalSessions) : 0;
+
+  const peakHour = Object.entries(stats.hourCounts).reduce(
+    (max, [hour, count]) => (count > max.count ? { hour: parseInt(hour), count } : max),
+    { hour: 0, count: 0 }
+  );
+
+  const totalToolCalls = stats.dailyActivity.reduce((sum, d) => sum + d.toolCallCount, 0);
+
+  return {
+    opusCacheHitRate: opusCacheHitRate.toFixed(1),
+    sonnetCacheHitRate: sonnetCacheHitRate.toFixed(1),
+    estimatedCostUSD: (opusCost + sonnetCost).toFixed(2),
+    opusCostUSD: opusCost.toFixed(2),
+    sonnetCostUSD: sonnetCost.toFixed(2),
+    totalMessages,
+    totalSessions,
+    avgMessagesPerSession,
+    peakHour: `${peakHour.hour}:00`,
+    peakHourSessions: peakHour.count,
+    totalToolCalls,
+    opusTotalTokens: opusUsage ? opusUsage.inputTokens + opusUsage.outputTokens + opusCacheReads + opusCacheCreates : 0,
+    sonnetTotalTokens: sonnetUsage ? sonnetUsage.inputTokens + sonnetUsage.outputTokens + sonnetCacheReads + sonnetCacheCreates : 0,
+  };
+}
+
+function parseFrontmatter(content: string): Record<string, string> {
+  const match = content.match(/^---\n([\s\S]*?)\n---/);
+  if (!match) return {};
+
+  const result: Record<string, string> = {};
+  const lines = match[1].split("\n");
+  for (const line of lines) {
+    const colonIdx = line.indexOf(":");
+    if (colonIdx > 0) {
+      const key = line.slice(0, colonIdx).trim();
+      const value = line.slice(colonIdx + 1).trim();
+      result[key] = value;
+    }
+  }
+  return result;
+}
+
+// --- Agent Registry ---
+
+export interface RegistryAgent {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  model: string;
+  tools: string[];
+  status: "active" | "available";
+  source: string;
+  filename: string;
+}
+
+export interface AgentRegistry {
+  version: number;
+  generatedAt: string;
+  agents: {
+    active: RegistryAgent[];
+    available: RegistryAgent[];
+    totalCount: number;
+  };
+  skills: { id: string; name: string; description: string; status: string; source: string }[];
+  teams: { name: string; description: string; members: { name: string; model: string; role: string }[] }[];
+  categories: string[];
+}
+
+export function getAgentRegistry(): AgentRegistry | null {
+  return safeReadJson<AgentRegistry | null>(REGISTRY_PATH, null);
+}
+
+export function activateAgent(agentId: string): { success: boolean; error?: string } {
+  const registry = getAgentRegistry();
+  if (!registry) return { success: false, error: "Registry not found" };
+
+  const agent = registry.agents.available.find((a) => a.id === agentId);
+  if (!agent) return { success: false, error: `Agent ${agentId} not found in available` };
+
+  const sourcePath = join(agent.source, agent.filename);
+  if (!existsSync(sourcePath)) return { success: false, error: `Source file not found: ${sourcePath}` };
+
+  const destPath = join(AGENTS_DIR, agent.filename);
+  try {
+    copyFileSync(sourcePath, destPath);
+    // Move agent from available to active in registry
+    registry.agents.available = registry.agents.available.filter((a) => a.id !== agentId);
+    registry.agents.active.push({ ...agent, status: "active", source: AGENTS_DIR });
+    writeFileSync(REGISTRY_PATH, JSON.stringify(registry, null, 2));
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: String(err) };
+  }
+}
+
+export function deactivateAgent(agentId: string): { success: boolean; error?: string } {
+  const registry = getAgentRegistry();
+  if (!registry) return { success: false, error: "Registry not found" };
+
+  const agent = registry.agents.active.find((a) => a.id === agentId);
+  if (!agent) return { success: false, error: `Agent ${agentId} not found in active` };
+
+  const filePath = join(AGENTS_DIR, agent.filename);
+  try {
+    if (existsSync(filePath)) unlinkSync(filePath);
+    // Move agent from active to available in registry
+    registry.agents.active = registry.agents.active.filter((a) => a.id !== agentId);
+    registry.agents.available.push({ ...agent, status: "available" });
+    writeFileSync(REGISTRY_PATH, JSON.stringify(registry, null, 2));
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: String(err) };
+  }
+}
+
+export function toggleMcpServer(name: string, enabled: boolean): { success: boolean; error?: string } {
+  try {
+    const config = safeReadJson<Record<string, unknown>>(CLAUDE_JSON, {});
+    const servers = (config.mcpServers || {}) as Record<string, unknown>;
+    const disabledKey = "_disabled_mcpServers";
+    const disabled = (config[disabledKey] || {}) as Record<string, unknown>;
+
+    if (enabled) {
+      // Move from disabled to active
+      if (disabled[name]) {
+        servers[name] = disabled[name];
+        delete disabled[name];
+      }
+    } else {
+      // Move from active to disabled
+      if (servers[name]) {
+        disabled[name] = servers[name];
+        delete servers[name];
+      }
+    }
+
+    config.mcpServers = servers;
+    config[disabledKey] = disabled;
+    writeFileSync(CLAUDE_JSON, JSON.stringify(config, null, 2));
+    return { success: true };
+  } catch (err) {
+    return { success: false, error: String(err) };
+  }
+}
+
+export function getDisabledMcpServers(): Record<string, McpServer> {
+  const config = safeReadJson<Record<string, unknown>>(CLAUDE_JSON, {});
+  return (config._disabled_mcpServers as Record<string, McpServer>) || {};
+}
