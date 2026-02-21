@@ -1,0 +1,132 @@
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build static landing page
+        run: |
+          mkdir -p _site/docs/screenshots
+          cp docs/screenshots/*.png _site/docs/screenshots/
+          cat > _site/index.html << 'HTMLEOF'
+          <!DOCTYPE html>
+          <html lang="en">
+          <head>
+            <meta charset="UTF-8">
+            <meta name="viewport" content="width=device-width, initial-scale=1.0">
+            <title>Claude Code Mission Control</title>
+            <style>
+              :root { --bg: #faf9f5; --card: #fff; --text: #141413; --muted: #73726c; --border: rgba(31,30,29,0.12); --accent: #d4714b; }
+              * { margin: 0; padding: 0; box-sizing: border-box; }
+              body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+              .container { max-width: 1100px; margin: 0 auto; padding: 3rem 1.5rem; }
+              h1 { font-size: 2.5rem; font-weight: 700; margin-bottom: 0.5rem; }
+              h2 { font-size: 1.5rem; font-weight: 600; margin: 2.5rem 0 1rem; border-bottom: 1px solid var(--border); padding-bottom: 0.5rem; }
+              h3 { font-size: 1.1rem; font-weight: 600; margin: 1.5rem 0 0.75rem; color: var(--muted); }
+              p { margin-bottom: 1rem; color: var(--muted); }
+              .hero-img { width: 100%; border-radius: 12px; border: 1px solid var(--border); margin: 1.5rem 0; box-shadow: 0 4px 24px rgba(0,0,0,0.06); }
+              .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
+              .grid img { width: 100%; border-radius: 8px; border: 1px solid var(--border); }
+              .features { list-style: none; }
+              .features li { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+              .features li strong { color: var(--text); }
+              .badge { display: inline-block; padding: 0.25rem 0.75rem; border-radius: 999px; font-size: 0.8rem; font-weight: 500; margin-right: 0.5rem; }
+              .badge-stack { background: #f0e6ff; color: #7c3aed; }
+              code { background: rgba(0,0,0,0.05); padding: 0.15rem 0.4rem; border-radius: 4px; font-size: 0.9em; }
+              .cta { display: inline-block; margin-top: 1rem; padding: 0.75rem 1.5rem; background: var(--text); color: var(--bg); border-radius: 8px; text-decoration: none; font-weight: 500; }
+              .cta:hover { opacity: 0.9; }
+              @media (max-width: 640px) { .grid { grid-template-columns: 1fr; } h1 { font-size: 1.75rem; } }
+            </style>
+          </head>
+          <body>
+            <div class="container">
+              <h1>Claude Code Mission Control</h1>
+              <p>Real-time dashboard for monitoring and managing the Claude Code ecosystem &mdash; agents, MCP servers, skills, teams, and usage analytics.</p>
+              <a href="https://github.com/aptsalt/claude-dashboard" class="cta">View on GitHub</a>
+
+              <img src="docs/screenshots/01-ecosystem-light.png" alt="Ecosystem Visualization" class="hero-img">
+
+              <h2>Features</h2>
+              <ul class="features">
+                <li><strong>Ecosystem Visualization</strong> &mdash; Canvas-based 3D vector space with breathing/vibration physics for all ecosystem entities</li>
+                <li><strong>Dashboard Charts</strong> &mdash; Tool distribution, cost breakdown, session patterns, daily activity, model usage, hour heatmap</li>
+                <li><strong>Agent Roster</strong> &mdash; Kanban board to activate/deactivate agents with live event feed</li>
+                <li><strong>MCP Servers</strong> &mdash; Toggle servers on/off, view connections and recent tool invocations</li>
+                <li><strong>Skills &amp; Teams</strong> &mdash; Browse slash commands and team configurations</li>
+                <li><strong>Analytics</strong> &mdash; Token optimization, cache hit rates, ecosystem health</li>
+                <li><strong>Live Feed</strong> &mdash; Real-time event stream with type filters</li>
+                <li><strong>Light/Dark Theme</strong> &mdash; Claude.ai-inspired warm cream palette with dark mode toggle</li>
+              </ul>
+
+              <h2>Screenshots</h2>
+
+              <h3>Light Theme</h3>
+              <div class="grid">
+                <img src="docs/screenshots/01-ecosystem-light.png" alt="Ecosystem Light">
+                <img src="docs/screenshots/02-dashboard-light.png" alt="Dashboard Light">
+              </div>
+
+              <h3>Dark Theme</h3>
+              <div class="grid">
+                <img src="docs/screenshots/04-ecosystem-dark.png" alt="Ecosystem Dark">
+                <img src="docs/screenshots/03-dashboard-dark.png" alt="Dashboard Dark">
+              </div>
+              <div class="grid">
+                <img src="docs/screenshots/05-agents-dark.png" alt="Agents">
+                <img src="docs/screenshots/06-mcp-dark.png" alt="MCP Servers">
+              </div>
+              <div class="grid">
+                <img src="docs/screenshots/07-skills-dark.png" alt="Skills">
+                <img src="docs/screenshots/08-teams-dark.png" alt="Teams">
+              </div>
+              <div class="grid">
+                <img src="docs/screenshots/09-analytics-dark.png" alt="Analytics">
+                <img src="docs/screenshots/10-live-feed-dark.png" alt="Live Feed">
+              </div>
+
+              <h2>Stack</h2>
+              <p>
+                <span class="badge badge-stack">Next.js 16</span>
+                <span class="badge badge-stack">React 19</span>
+                <span class="badge badge-stack">Tailwind v4</span>
+                <span class="badge badge-stack">Recharts</span>
+                <span class="badge badge-stack">shadcn/ui</span>
+              </p>
+
+              <h2>Setup</h2>
+              <p>Clone the repo and run locally:</p>
+              <pre><code>npm install
+          npm run dev    # http://localhost:3457</code></pre>
+              <p style="margin-top: 1rem;">Configure Claude Code hooks to POST events to <code>http://localhost:3457/api/events</code>.</p>
+
+              <a href="https://github.com/aptsalt/claude-dashboard" class="cta">View Source on GitHub</a>
+            </div>
+          </body>
+          </html>
+          HTMLEOF
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
