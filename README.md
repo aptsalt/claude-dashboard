@@ -7,7 +7,7 @@ Real-time dashboard for monitoring and managing the Claude Code ecosystem — ag
 ## Features
 
 - **Ecosystem Visualization** — Canvas-based 3D vector space showing all agents, MCP servers, skills, and teams as interactive nodes. Active entities spread outward with glow effects; inactive cluster at center with breathing animations.
-- **Dashboard Charts** — Tool distribution (donut), daily cost breakdown (stacked bar), session patterns (composed), daily activity (area), model token usage (stacked area), and hour-of-day heatmap.
+- **Dashboard Charts** — Tool distribution (donut), daily cost breakdown (stacked bar), session patterns (composed), daily activity (area), model token usage (stacked area), and hour-of-day heatmap. All charts feature themed tooltips with proper contrast in both light and dark modes.
 - **Agent Roster** — Kanban board with Inactive/Active/Working/Done columns. Activate or deactivate agents. Live event feed shows recent tool calls per agent.
 - **MCP Servers** — Toggle MCP servers on/off. See active connections, transport type (stdio/http), and recent tool invocations.
 - **Skills & Commands** — Browse all registered slash commands with descriptions.

@@ -82,7 +82,8 @@ export function ModelUsageChart({ data }: { data: DailyModelTokens[] }) {
               boxShadow: "0 8px 32px rgba(0,0,0,0.3)",
             }}
             labelStyle={{ color: c.muted, fontSize: 12, marginBottom: 4 }}
-            formatter={(value: number | undefined) => [`${(value ?? 0).toFixed(0)}K tokens`, ""]}
+            itemStyle={{ color: c.tooltipText, fontSize: 13 }}
+            formatter={(value: number | undefined, name: string) => [`${(value ?? 0).toFixed(0)}K tokens`, name]}
             cursor={{ fill: `${c.violet}08` }}
           />
           <Legend

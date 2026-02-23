@@ -91,7 +91,7 @@ export function SessionPatternChart({ data }: { data: DailyActivity[] }) {
               boxShadow: "0 8px 32px rgba(0,0,0,0.3)",
             }}
             labelStyle={{ color: c.muted, fontSize: 12, marginBottom: 4 }}
-            itemStyle={{ color: c.text, fontSize: 13, padding: "1px 0" }}
+            itemStyle={{ color: c.tooltipText, fontSize: 13, padding: "1px 0" }}
             cursor={{ fill: `${c.success}08` }}
           />
           <Legend
