@@ -10,6 +10,7 @@ import { SkillsView } from "@/components/views/skills-view";
 import { TeamsView } from "@/components/views/teams-view";
 import { AnalyticsView } from "@/components/views/analytics-view";
 import { LiveView } from "@/components/views/live-view";
+import { InfrastructureView } from "@/components/views/infrastructure-view";
 import { SettingsView } from "@/components/views/settings-view";
 import type { ViewType, AgentRegistry, McpServer, StatsData, ClaudeEvent } from "@/lib/types";
 
@@ -18,12 +19,49 @@ interface ActiveTeam {
   members: { name: string; agentId: string; agentType: string }[];
 }
 
+const EMPTY_STATS: StatsData = {
+  stats: {
+    dailyActivity: [],
+    dailyModelTokens: [],
+    hourCounts: {},
+    totalSessions: 0,
+    totalMessages: 0,
+    longestSession: { duration: 0, messageCount: 0 },
+    firstSessionDate: "",
+  },
+  metrics: {
+    opusCacheHitRate: "0.0",
+    sonnetCacheHitRate: "0.0",
+    estimatedCostUSD: "0.00",
+    opusCostUSD: "0.00",
+    sonnetCostUSD: "0.00",
+    totalMessages: 0,
+    totalSessions: 0,
+    avgMessagesPerSession: 0,
+    peakHour: "0:00",
+    peakHourSessions: 0,
+    totalToolCalls: 0,
+    opusTotalTokens: 0,
+    sonnetTotalTokens: 0,
+  },
+};
+
+const EMPTY_REGISTRY: AgentRegistry = {
+  version: 1,
+  generatedAt: new Date().toISOString(),
+  agents: { active: [], available: [], totalCount: 0 },
+  skills: [],
+  teams: [],
+  categories: [],
+};
+
 export default function MissionControl() {
-  const [activeView, setActiveView] = useState<ViewType>("home");
-  const [registry, setRegistry] = useState<AgentRegistry | null>(null);
+  const [activeView, setActiveView] = useState<ViewType>("infrastructure");
+  const [registry, setRegistry] = useState<AgentRegistry>(EMPTY_REGISTRY);
   const [mcpActive, setMcpActive] = useState<Record<string, McpServer>>({});
   const [mcpDisabled, setMcpDisabled] = useState<Record<string, McpServer>>({});
-  const [statsData, setStatsData] = useState<StatsData | null>(null);
+  const [statsData, setStatsData] = useState<StatsData>(EMPTY_STATS);
+  const [loaded, setLoaded] = useState(false);
   const [events, setEvents] = useState<ClaudeEvent[]>([]);
   const [activeTeams, setActiveTeams] = useState<ActiveTeam[]>([]);
   const [toggleLoading, setToggleLoading] = useState<string | null>(null);
@@ -56,6 +94,8 @@ export default function MissionControl() {
       setLastRefresh(new Date().toLocaleTimeString());
     } catch {
       // Dashboard should never crash
+    } finally {
+      setLoaded(true);
     }
   }, []);
 
@@ -105,7 +145,7 @@ export default function MissionControl() {
     setMcpToggleLoading(null);
   };
 
-  if (!statsData || !registry) {
+  if (!loaded) {
     return (
       <div className="min-h-screen flex items-center justify-center" style={{ background: "var(--d-bg)" }}>
         <div className="text-center">
@@ -165,6 +205,8 @@ export default function MissionControl() {
         );
       case "live":
         return <LiveView />;
+      case "infrastructure":
+        return <InfrastructureView />;
       case "settings":
         return <SettingsView registry={registry} />;
     }

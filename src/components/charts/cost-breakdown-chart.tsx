@@ -91,7 +91,7 @@ export function CostBreakdownChart({
             }}
             labelStyle={{ color: c.muted, fontSize: 12, marginBottom: 4 }}
             itemStyle={{ color: c.tooltipText, fontSize: 13 }}
-            formatter={(value: number | undefined, name: string) => [`$${(value ?? 0).toFixed(2)}`, name]}
+            formatter={(value: number | undefined, name: string | undefined) => [`$${(value ?? 0).toFixed(2)}`, name ?? ""]}
             cursor={{ fill: `${c.violet}08` }}
           />
           <Legend
