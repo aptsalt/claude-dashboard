@@ -19,7 +19,8 @@ export function SettingsView({ registry }: { registry: AgentRegistry }) {
   }, []);
 
   useEffect(() => {
-    fetchSettings();
+    const first = setTimeout(fetchSettings, 0);
+    return () => clearTimeout(first);
   }, [fetchSettings]);
 
   return (

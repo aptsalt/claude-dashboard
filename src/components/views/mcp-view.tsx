@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { KanbanColumn } from "./kanban-column";
 import type { McpServer, ClaudeEvent } from "@/lib/types";
+import { useNow } from "@/lib/use-now";
 
 interface McpEntry {
   name: string;
@@ -48,8 +49,9 @@ export function McpView({
   const activeEntries: McpEntry[] = Object.entries(active).map(([name, server]) => ({ name, server }));
   const disabledEntries: McpEntry[] = Object.entries(disabled).map(([name, server]) => ({ name, server }));
 
-  const oneHourAgo = Date.now() - 60 * 60 * 1000;
-  const fourHoursAgo = Date.now() - 4 * 60 * 60 * 1000;
+  const now = useNow();
+  const oneHourAgo = now - 60 * 60 * 1000;
+  const fourHoursAgo = now - 4 * 60 * 60 * 1000;
 
   // Working: recent mcp tool_use events (1 hour window)
   const workingEvents = useMemo<McpWorkingEvent[]>(() => {

@@ -70,7 +70,8 @@ export function SnapshotTracker() {
   }, []);
 
   useEffect(() => {
-    fetchSnapshots();
+    const first = setTimeout(fetchSnapshots, 0);
+    return () => clearTimeout(first);
   }, [fetchSnapshots]);
 
   const takeSnapshot = async () => {

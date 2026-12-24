@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, writeFileSync, mkdirSync } from "fs";
+import { readFileSync, existsSync, writeFileSync, mkdirSync, readdirSync } from "fs";
 import { join } from "path";
 
 const HOME = process.env.HOME || process.env.USERPROFILE || "";
@@ -52,7 +52,6 @@ export function getSnapshot(date: string): TokenSnapshot | null {
 
 export function getAllSnapshots(): TokenSnapshot[] {
   ensureDir();
-  const { readdirSync } = require("fs") as typeof import("fs");
   const files = readdirSync(SNAPSHOTS_DIR).filter((f: string) => f.endsWith(".json")).sort();
   return files.map((f: string) => {
     try {

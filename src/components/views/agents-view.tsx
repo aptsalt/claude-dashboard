@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { KanbanColumn } from "./kanban-column";
 import type { RegistryAgent, ClaudeEvent } from "@/lib/types";
+import { useNow } from "@/lib/use-now";
 
 function getModelBadgeProps(model: string): { className: string; style: React.CSSProperties } {
   if (model.includes("opus")) {
@@ -69,8 +70,9 @@ export function AgentsView({
 }) {
   const [search, setSearch] = useState("");
 
-  const oneHourAgo = Date.now() - 60 * 60 * 1000;
-  const fourHoursAgo = Date.now() - 4 * 60 * 60 * 1000;
+  const now = useNow();
+  const oneHourAgo = now - 60 * 60 * 1000;
+  const fourHoursAgo = now - 4 * 60 * 60 * 1000;
 
   // Working: recent tool_use events (expanded to 1 hour window)
   const workingEvents = useMemo(

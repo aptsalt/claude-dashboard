@@ -131,7 +131,7 @@ export function ToolDistributionChart() {
               }}
               labelStyle={{ color: c.muted, fontSize: 12 }}
               itemStyle={{ color: c.tooltipText, fontSize: 13 }}
-              formatter={(value: number | undefined, name: string | undefined) => [`${value ?? 0} calls`, name ?? ""]}
+              formatter={(value, name) => [`${Number(value ?? 0)} calls`, name ?? ""]}
             />
             {/* Center text */}
             <text

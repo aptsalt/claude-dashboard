@@ -113,9 +113,12 @@ export function LiveView() {
   }, []);
 
   useEffect(() => {
-    fetchEvents();
+    const first = setTimeout(fetchEvents, 0);
     const interval = setInterval(fetchEvents, 2000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(first);
+      clearInterval(interval);
+    };
   }, [fetchEvents]);
 
   const toggleFilter = (type: string) => {
