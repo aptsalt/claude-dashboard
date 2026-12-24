@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { Badge } from "@/components/ui/badge";
 import { KanbanColumn } from "./kanban-column";
 import type { Team, ClaudeEvent } from "@/lib/types";
+import { useNow } from "@/lib/use-now";
 
 interface ActiveTeam {
   name: string;
@@ -52,8 +53,9 @@ export function TeamsView({
   activeTeams: ActiveTeam[];
   events: ClaudeEvent[];
 }) {
-  const oneHourAgo = Date.now() - 60 * 60 * 1000;
-  const fourHoursAgo = Date.now() - 4 * 60 * 60 * 1000;
+  const now = useNow();
+  const oneHourAgo = now - 60 * 60 * 1000;
+  const fourHoursAgo = now - 4 * 60 * 60 * 1000;
 
   // Working: recent Task tool_use events (1 hour window)
   const workingEvents = useMemo<TeamWorkingEvent[]>(() => {

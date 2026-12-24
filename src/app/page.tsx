@@ -10,7 +10,6 @@ import { SkillsView } from "@/components/views/skills-view";
 import { TeamsView } from "@/components/views/teams-view";
 import { AnalyticsView } from "@/components/views/analytics-view";
 import { LiveView } from "@/components/views/live-view";
-import { InfrastructureView } from "@/components/views/infrastructure-view";
 import { SettingsView } from "@/components/views/settings-view";
 import type { ViewType, AgentRegistry, McpServer, StatsData, ClaudeEvent } from "@/lib/types";
 
@@ -56,7 +55,7 @@ const EMPTY_REGISTRY: AgentRegistry = {
 };
 
 export default function MissionControl() {
-  const [activeView, setActiveView] = useState<ViewType>("infrastructure");
+  const [activeView, setActiveView] = useState<ViewType>("home");
   const [registry, setRegistry] = useState<AgentRegistry>(EMPTY_REGISTRY);
   const [mcpActive, setMcpActive] = useState<Record<string, McpServer>>({});
   const [mcpDisabled, setMcpDisabled] = useState<Record<string, McpServer>>({});
@@ -100,9 +99,12 @@ export default function MissionControl() {
   }, []);
 
   useEffect(() => {
-    fetchAll();
+    const first = setTimeout(fetchAll, 0);
     const interval = setInterval(fetchAll, 10000);
-    return () => clearInterval(interval);
+    return () => {
+      clearTimeout(first);
+      clearInterval(interval);
+    };
   }, [fetchAll]);
 
   const handleAgentToggle = async (agentId: string, action: "activate" | "deactivate") => {
@@ -205,8 +207,6 @@ export default function MissionControl() {
         );
       case "live":
         return <LiveView />;
-      case "infrastructure":
-        return <InfrastructureView />;
       case "settings":
         return <SettingsView registry={registry} />;
     }

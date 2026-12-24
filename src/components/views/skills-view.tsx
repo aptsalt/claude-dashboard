@@ -3,6 +3,7 @@
 import { useMemo } from "react";
 import { KanbanColumn } from "./kanban-column";
 import type { Skill, ClaudeEvent } from "@/lib/types";
+import { useNow } from "@/lib/use-now";
 
 interface SkillWorkingEvent {
   skillName: string;
@@ -25,8 +26,9 @@ function relativeTime(ts: number): string {
 }
 
 export function SkillsView({ skills, events }: { skills: Skill[]; events: ClaudeEvent[] }) {
-  const oneHourAgo = Date.now() - 60 * 60 * 1000;
-  const fourHoursAgo = Date.now() - 4 * 60 * 60 * 1000;
+  const now = useNow();
+  const oneHourAgo = now - 60 * 60 * 1000;
+  const fourHoursAgo = now - 4 * 60 * 60 * 1000;
   const skillNames = useMemo(() => new Set(skills.map((s) => s.name)), [skills]);
 
   const extractSkillName = (tool: string): string | null => {

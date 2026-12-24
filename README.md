@@ -7,7 +7,7 @@ Real-time dashboard for monitoring and managing the Claude Code ecosystem — ag
 ## Features
 
 - **Ecosystem Visualization** — Canvas-based 3D vector space showing all agents, MCP servers, skills, and teams as interactive nodes. Active entities spread outward with glow effects; inactive cluster at center with breathing animations.
-- **Dashboard Charts** — Tool distribution (donut), daily cost breakdown (stacked bar), session patterns (composed), daily activity (area), model token usage (stacked area), and hour-of-day heatmap. All charts feature themed tooltips with proper contrast in both light and dark modes.
+- **Dashboard Charts** — Tool distribution (donut), daily cost breakdown (stacked bar), session patterns (composed), daily activity (area), model token usage (bar), and hour-of-day heatmap. All charts feature themed tooltips with proper contrast in both light and dark modes.
 - **Agent Roster** — Kanban board with Inactive/Active/Working/Done columns. Activate or deactivate agents. Live event feed shows recent tool calls per agent.
 - **MCP Servers** — Toggle MCP servers on/off. See active connections, transport type (stdio/http), and recent tool invocations.
 - **Skills & Commands** — Browse all registered slash commands with descriptions.
@@ -47,12 +47,12 @@ Real-time dashboard for monitoring and managing the Claude Code ecosystem — ag
 
 ## Stack
 
-- **Next.js 16** — App Router, server components for API routes
-- **React 19** — Client-side rendering with hooks
-- **Tailwind CSS v4** — Styling with CSS custom properties for theming
-- **Recharts** — Chart components
-- **Lucide React** — Icons
-- **shadcn/ui** — UI primitives
+- **Next.js 16.5** (App Router, route handlers for the API)
+- **React 19.3** and **TypeScript 6.0**
+- **Tailwind CSS 4.3** with CSS custom properties for theming
+- **Recharts 3.11** for charts
+- **Lucide React 1.x** for icons
+- **shadcn/ui** and **Radix UI** primitives
 
 ## How It Works
 
@@ -79,16 +79,24 @@ The dashboard reads from `~/.claude/` directory structures:
 
 ## Setup
 
-```bash
-# Install dependencies
-npm install
+Requires Node.js 22.12 or newer (`.nvmrc` pins 26, which CI uses).
 
-# Run dev server (port 3457)
+```bash
+npm ci
+
+# Dev server on http://localhost:3457
 npm run dev
 
-# Production build
-npm run build && npm start
+# Checks run by CI
+npm run lint
+npm run typecheck
+npm run build
+
+# Serve the production build
+npm start
 ```
+
+The GitHub Pages workflow publishes a static page with screenshots, not the running app, which needs local access to `~/.claude/`.
 
 The dashboard expects Claude Code hooks to POST events to `http://localhost:3457/api/events`. Configure hooks in your Claude Code settings to point to this endpoint.
 

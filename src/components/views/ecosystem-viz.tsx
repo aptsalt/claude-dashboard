@@ -206,6 +206,57 @@ function buildNodes(
   return { nodes, connections };
 }
 
+/** Advances the orbital angle of inactive nodes. Runs once per animation frame. */
+function driftInactive(nodes: Node2D[]) {
+  for (const n of nodes) {
+    if (!n.active) n.angleOffset += 0.0003;
+  }
+}
+
+/** Springs nodes toward their targets and pushes close neighbours apart, in place. */
+function stepPhysics(nodes: Node2D[], now: number) {
+  // Physics
+  for (const n of nodes) {
+    if (!n.active) {
+      // Breathing: oscillate target distance around center
+      const breathPhase = Math.sin(now * 0.0008 + n.hash) * 0.12;
+      const baseDist = Math.sqrt(n.tx * n.tx + n.ty * n.ty);
+      const breathDist = baseDist * (1 + breathPhase);
+      const baseAngle = Math.atan2(n.ty, n.tx);
+      const driftAngle = baseAngle + (n.angleOffset - ((n.hash % 1000) / 1000 * Math.PI * 2));
+      const btx = Math.cos(driftAngle) * breathDist;
+      const bty = Math.sin(driftAngle) * breathDist;
+      n.vx += (btx - n.x) * SPRING;
+      n.vy += (bty - n.y) * SPRING;
+    } else {
+      // Active: spring to outer target + vibration
+      n.vx += (n.tx - n.x) * SPRING;
+      n.vy += (n.ty - n.y) * SPRING;
+    }
+    n.vx *= DAMPING;
+    n.vy *= DAMPING;
+    n.x += n.vx;
+    n.y += n.vy;
+  }
+
+  // Repulsion between nearby nodes
+  for (let i = 0; i < nodes.length; i++) {
+    for (let j = i + 1; j < nodes.length; j++) {
+      const dx = nodes[i].x - nodes[j].x;
+      const dy = nodes[i].y - nodes[j].y;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < REPULSION_DIST_SQ && d2 > 0.1) {
+        const d = Math.sqrt(d2);
+        const f = 120 / (d2 + 40);
+        nodes[i].vx += (dx / d) * f;
+        nodes[i].vy += (dy / d) * f;
+        nodes[j].vx -= (dx / d) * f;
+        nodes[j].vy -= (dy / d) * f;
+      }
+    }
+  }
+}
+
 export function EcosystemViz({
   registry,
   events,
@@ -230,17 +281,12 @@ export function EcosystemViz({
 
   useEffect(() => {
     const oldMap = new Map(nodesRef.current.map((n) => [n.id, n]));
-    for (const node of built.nodes) {
+    nodesRef.current = built.nodes.map((node) => {
       const old = oldMap.get(node.id);
-      if (old) {
-        node.x = old.x;
-        node.y = old.y;
-        node.vx = old.vx;
-        node.vy = old.vy;
-        node.angleOffset = old.angleOffset;
-      }
-    }
-    nodesRef.current = [...built.nodes];
+      return old
+        ? { ...node, x: old.x, y: old.y, vx: old.vx, vy: old.vy, angleOffset: old.angleOffset }
+        : { ...node };
+    });
     connectionsRef.current = built.connections;
   }, [built]);
 
@@ -298,52 +344,9 @@ export function EcosystemViz({
     };
 
     // Slow orbital drift for inactive
-    for (const n of nodes) {
-      if (!n.active) {
-        n.angleOffset += 0.0003;
-      }
-    }
+    driftInactive(nodes);
 
-    // Physics
-    for (const n of nodes) {
-      if (!n.active) {
-        // Breathing: oscillate target distance around center
-        const breathPhase = Math.sin(now * 0.0008 + n.hash) * 0.12;
-        const baseDist = Math.sqrt(n.tx * n.tx + n.ty * n.ty);
-        const breathDist = baseDist * (1 + breathPhase);
-        const baseAngle = Math.atan2(n.ty, n.tx);
-        const driftAngle = baseAngle + (n.angleOffset - ((n.hash % 1000) / 1000 * Math.PI * 2));
-        const btx = Math.cos(driftAngle) * breathDist;
-        const bty = Math.sin(driftAngle) * breathDist;
-        n.vx += (btx - n.x) * SPRING;
-        n.vy += (bty - n.y) * SPRING;
-      } else {
-        // Active: spring to outer target + vibration
-        n.vx += (n.tx - n.x) * SPRING;
-        n.vy += (n.ty - n.y) * SPRING;
-      }
-      n.vx *= DAMPING;
-      n.vy *= DAMPING;
-      n.x += n.vx;
-      n.y += n.vy;
-    }
-
-    // Repulsion between nearby nodes
-    for (let i = 0; i < nodes.length; i++) {
-      for (let j = i + 1; j < nodes.length; j++) {
-        const dx = nodes[i].x - nodes[j].x;
-        const dy = nodes[i].y - nodes[j].y;
-        const d2 = dx * dx + dy * dy;
-        if (d2 < REPULSION_DIST_SQ && d2 > 0.1) {
-          const d = Math.sqrt(d2);
-          const f = 120 / (d2 + 40);
-          nodes[i].vx += (dx / d) * f;
-          nodes[i].vy += (dy / d) * f;
-          nodes[j].vx -= (dx / d) * f;
-          nodes[j].vy -= (dy / d) * f;
-        }
-      }
-    }
+    stepPhysics(nodes, now);
 
     // ── Background — user palette tinted ──
     const bgGrad = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.7);
@@ -732,8 +735,6 @@ export function EcosystemViz({
         ctx.stroke();
       }
     }
-
-    frameRef.current = requestAnimationFrame(simulate);
   }, [registry, mcpActiveCount, theme]);
 
   useEffect(() => {
@@ -748,7 +749,11 @@ export function EcosystemViz({
     };
     resize();
     window.addEventListener("resize", resize);
-    frameRef.current = requestAnimationFrame(simulate);
+    const loop = () => {
+      simulate();
+      frameRef.current = requestAnimationFrame(loop);
+    };
+    frameRef.current = requestAnimationFrame(loop);
     return () => {
       window.removeEventListener("resize", resize);
       cancelAnimationFrame(frameRef.current);
