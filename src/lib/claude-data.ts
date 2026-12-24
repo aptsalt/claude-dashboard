@@ -1,5 +1,6 @@
 import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, copyFileSync, unlinkSync } from "fs";
 import { join } from "path";
+import { MODEL_PRICING, type ModelFamily } from "./pricing";
 
 const HOME = process.env.HOME || process.env.USERPROFILE || "";
 const CLAUDE_DIR = join(HOME, ".claude");
@@ -196,29 +197,39 @@ export function getSessionHistory(limit = 20): { display: string; timestamp: num
   }).reverse();
 }
 
+/** Usage and estimated cost across every known model of one family. */
+function familyUsage(stats: StatsCache, family: ModelFamily) {
+  const total = { tokens: 0, cacheReads: 0, cacheCreates: 0, cost: 0 };
+  for (const [model, usage] of Object.entries(stats.modelUsage)) {
+    const price = MODEL_PRICING[model];
+    if (price?.family !== family) continue;
+    const reads = usage.cacheReadInputTokens || 0;
+    const creates = usage.cacheCreationInputTokens || 0;
+    total.cacheReads += reads;
+    total.cacheCreates += creates;
+    total.tokens += usage.inputTokens + usage.outputTokens + reads + creates;
+    total.cost +=
+      (usage.inputTokens * price.input + usage.outputTokens * price.output +
+        reads * price.cacheRead + creates * price.cacheWrite) / 1_000_000;
+  }
+  return total;
+}
+
+function cacheHitRate({ cacheReads, cacheCreates }: { cacheReads: number; cacheCreates: number }) {
+  return cacheReads + cacheCreates > 0 ? (cacheReads / (cacheReads + cacheCreates)) * 100 : 0;
+}
+
 export function computeMetrics(stats: StatsCache) {
-  const opusUsage = stats.modelUsage["claude-opus-4-6"];
-  const sonnetUsage = stats.modelUsage["claude-sonnet-4-20250514"];
+  const opus = familyUsage(stats, "opus");
+  const sonnet = familyUsage(stats, "sonnet");
 
-  const opusCacheReads = opusUsage?.cacheReadInputTokens || 0;
-  const opusCacheCreates = opusUsage?.cacheCreationInputTokens || 0;
-  const opusCacheHitRate = opusCacheReads + opusCacheCreates > 0
-    ? (opusCacheReads / (opusCacheReads + opusCacheCreates)) * 100
-    : 0;
-
-  const sonnetCacheReads = sonnetUsage?.cacheReadInputTokens || 0;
-  const sonnetCacheCreates = sonnetUsage?.cacheCreationInputTokens || 0;
-  const sonnetCacheHitRate = sonnetCacheReads + sonnetCacheCreates > 0
-    ? (sonnetCacheReads / (sonnetCacheReads + sonnetCacheCreates)) * 100
-    : 0;
+  const opusCacheHitRate = cacheHitRate(opus);
+  const sonnetCacheHitRate = cacheHitRate(sonnet);
 
   // Estimate costs (subscription users get costUSD=0, so we calculate)
-  const opusCost = opusUsage
-    ? (opusUsage.inputTokens * 15 + opusUsage.outputTokens * 75 + opusCacheReads * 1.5 + opusCacheCreates * 18.75) / 1_000_000
-    : 0;
-  const sonnetCost = sonnetUsage
-    ? (sonnetUsage.inputTokens * 3 + sonnetUsage.outputTokens * 15 + sonnetCacheReads * 0.3 + sonnetCacheCreates * 3.75) / 1_000_000
-    : 0;
+  const opusCost = opus.cost;
+  const sonnetCost = sonnet.cost;
+  const otherCost = familyUsage(stats, "haiku").cost + familyUsage(stats, "fable").cost;
 
   const totalMessages = stats.totalMessages;
   const totalSessions = stats.totalSessions;
@@ -234,7 +245,7 @@ export function computeMetrics(stats: StatsCache) {
   return {
     opusCacheHitRate: opusCacheHitRate.toFixed(1),
     sonnetCacheHitRate: sonnetCacheHitRate.toFixed(1),
-    estimatedCostUSD: (opusCost + sonnetCost).toFixed(2),
+    estimatedCostUSD: (opusCost + sonnetCost + otherCost).toFixed(2),
     opusCostUSD: opusCost.toFixed(2),
     sonnetCostUSD: sonnetCost.toFixed(2),
     totalMessages,
@@ -243,8 +254,8 @@ export function computeMetrics(stats: StatsCache) {
     peakHour: `${peakHour.hour}:00`,
     peakHourSessions: peakHour.count,
     totalToolCalls,
-    opusTotalTokens: opusUsage ? opusUsage.inputTokens + opusUsage.outputTokens + opusCacheReads + opusCacheCreates : 0,
-    sonnetTotalTokens: sonnetUsage ? sonnetUsage.inputTokens + sonnetUsage.outputTokens + sonnetCacheReads + sonnetCacheCreates : 0,
+    opusTotalTokens: opus.tokens,
+    sonnetTotalTokens: sonnet.tokens,
   };
 }
 

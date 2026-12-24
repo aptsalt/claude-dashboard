@@ -12,6 +12,7 @@ import {
   Cell,
 } from "recharts";
 import { useTheme } from "@/lib/theme";
+import { familyTotals } from "@/lib/pricing";
 
 interface DailyModelTokens {
   date: string;
@@ -37,8 +38,8 @@ export function ModelUsageChart({ data }: { data: DailyModelTokens[] }) {
 
   const chartData = data.map((d) => ({
     date: d.date.slice(5),
-    opus: (d.tokensByModel["claude-opus-4-6"] || 0) / 1000,
-    sonnet: (d.tokensByModel["claude-sonnet-4-20250514"] || 0) / 1000,
+    opus: familyTotals(d.tokensByModel, "opus").tokens / 1000,
+    sonnet: familyTotals(d.tokensByModel, "sonnet").tokens / 1000,
   }));
 
   const maxVal = Math.max(...chartData.map((d) => Math.max(d.opus, d.sonnet)), 1);

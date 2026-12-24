@@ -12,10 +12,7 @@ import {
 } from "recharts";
 import { useTheme } from "@/lib/theme";
 import type { DailyCost } from "@/lib/types";
-
-// Cost per 1M tokens (output pricing as rough estimate)
-const OPUS_COST_PER_TOKEN = 75 / 1_000_000;
-const SONNET_COST_PER_TOKEN = 15 / 1_000_000;
+import { familyTotals } from "@/lib/pricing";
 
 export function CostBreakdownChart({
   dailyModelTokens,
@@ -39,10 +36,9 @@ export function CostBreakdownChart({
   };
 
   const chartData: DailyCost[] = dailyModelTokens.map((d) => {
-    const opusTokens = d.tokensByModel["claude-opus-4-6"] || 0;
-    const sonnetTokens = d.tokensByModel["claude-sonnet-4-20250514"] || 0;
-    const opus = opusTokens * OPUS_COST_PER_TOKEN;
-    const sonnet = sonnetTokens * SONNET_COST_PER_TOKEN;
+    // Output pricing as a rough estimate: daily data has one token total per model.
+    const opus = familyTotals(d.tokensByModel, "opus").outputRateCost;
+    const sonnet = familyTotals(d.tokensByModel, "sonnet").outputRateCost;
     return {
       date: d.date.slice(5),
       opus: Math.round(opus * 100) / 100,
