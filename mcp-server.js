@@ -6,15 +6,11 @@
 const http = require("http");
 const readline = require("readline");
 
-const DASHBOARD_URL = "http://localhost:3457";
-
-// JSON-RPC message handling
-let messageId = 0;
-const pendingRequests = new Map();
+const DASHBOARD_URL = process.env.DASHBOARD_URL || "http://127.0.0.1:3457";
 
 function send(msg) {
-  const json = JSON.stringify(msg);
-  process.stdout.write(`Content-Length: ${Buffer.byteLength(json)}\r\n\r\n${json}`);
+  // MCP stdio transport: one JSON-RPC message per line.
+  process.stdout.write(`${JSON.stringify(msg)}\n`);
 }
 
 function sendResult(id, result) {
@@ -242,31 +238,15 @@ async function handleMessage(msg) {
   }
 }
 
-// Read JSON-RPC messages from stdin using Content-Length header
-let buffer = "";
-process.stdin.setEncoding("utf8");
-process.stdin.on("data", (chunk) => {
-  buffer += chunk;
-  while (true) {
-    const headerEnd = buffer.indexOf("\r\n\r\n");
-    if (headerEnd === -1) break;
-    const header = buffer.slice(0, headerEnd);
-    const match = header.match(/Content-Length: (\d+)/i);
-    if (!match) {
-      buffer = buffer.slice(headerEnd + 4);
-      continue;
-    }
-    const contentLength = parseInt(match[1], 10);
-    const bodyStart = headerEnd + 4;
-    if (buffer.length < bodyStart + contentLength) break;
-    const body = buffer.slice(bodyStart, bodyStart + contentLength);
-    buffer = buffer.slice(bodyStart + contentLength);
-    try {
-      const msg = JSON.parse(body);
-      handleMessage(msg).catch(() => {});
-    } catch {}
+// Read newline-delimited JSON-RPC messages from stdin
+readline.createInterface({ input: process.stdin }).on("line", (line) => {
+  let msg;
+  try {
+    msg = JSON.parse(line);
+  } catch {
+    return;
   }
+  handleMessage(msg).catch(() => {});
 });
 
-process.stdin.on("end", () => process.exit(0));
 process.stderr.write("Dashboard MCP server started\n");

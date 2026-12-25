@@ -3,11 +3,13 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev -p 3457",
+    "dev": "next dev -H 127.0.0.1 -p 3457",
     "build": "next build",
-    "start": "next start -p 3457",
+    "start": "next start -H 127.0.0.1 -p 3457",
     "lint": "eslint",
-    "typecheck": "next typegen && tsc --noEmit"
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "registry": "node scripts/build-registry.ts"
   },
   "dependencies": {
     "class-variance-authority": "^0.7.1",
@@ -31,9 +33,10 @@
     "shadcn": "^4.24.1",
     "tailwindcss": "^4.3.5",
     "tw-animate-css": "^1.5.0",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   },
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.18.0"
   }
 }

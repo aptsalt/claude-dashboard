@@ -8,7 +8,7 @@ Runs on http://localhost:3457. Receives hook events from Claude Code sessions.
 - API routes read from `~/.claude/` directory (stats-cache.json, .claude.json, agents/, commands/)
 - Events received via POST from Claude Code hooks to `/api/events` and `/api/speak`
 - Client-side polling every 10s for data freshness
-- In-memory event store (events are session-scoped, not persisted)
+- Event store keeps the newest 500 events in memory and appends each to `~/.claude/events/YYYY-MM-DD.jsonl`; today's file is reloaded on restart
 - Receipt log system writes to `~/.claude/receipts/YYYY-MM-DD.md` (persistent, Obsidian-compatible)
 
 ## Stack
@@ -33,23 +33,10 @@ Next.js 16 + App Router + Tailwind v4 + shadcn/ui + Recharts
 
 ### Home View — Ecosystem Visualization
 - Stat cards row (sessions, messages, tool calls, today, cost, active counts)
-- **3D Ecosystem Viz** (`ecosystem-viz.tsx`): Canvas-based 3D vector space visualization
-  - Origin at center. X = horizontal, Y = vertical, Z = depth (into screen)
-  - Perspective projection from 3D → 2D with focal length 600
-  - Slow Y-axis rotation for continuous depth feel
-  - Each entity type spreads along a preferred axis direction:
-    - Agents (violet) → +X (right)
-    - MCP (green) → -X (left)
-    - Skills (cyan) → -Y (up)
-    - Teams (amber) → +Y (down)
-  - All nodes start at origin (0,0,0), spring toward targets
-  - Active nodes spread outward (120 units), inactive cluster near center (12 units)
-  - Nodes within same type stagger using golden angle to avoid overlap
-  - Active nodes glow with radial gradient; high-activity nodes pulse
-  - Back-to-front z-sorting for correct overlap
-  - Edges drawn between related MCP ↔ Agent when tool_use events exist
-  - Hover shows tooltip with node name + type
-  - Legend at bottom-left, axis labels (X/Y/Z) on axis endpoints
+- **Ecosystem Viz** (`ecosystem-viz.tsx`): animated 2D canvas
+  - Each entity type has its own sector around a central circle (agents, MCP, skills, teams)
+  - Active nodes spring outward, inactive nodes drift and breathe inside the circle
+  - Nearby nodes repel each other; hover shows name and type
 - Daily activity chart, model token usage chart, hour heatmap (same as before)
 - Quick-nav cards removed (use the icon rail instead)
 
@@ -106,7 +93,7 @@ curl -X POST http://localhost:3457/api/receipts \
 
 ## Data Flow
 ```
-Claude Code Hooks → POST /api/events → events-store.ts (in-memory, max 500)
+Claude Code Hooks → POST /api/events → events-store.ts (memory + daily JSONL)
                                          ↓
                                     auto-receipt → ~/.claude/receipts/YYYY-MM-DD.md
                                          ↓
