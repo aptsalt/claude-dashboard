@@ -60,14 +60,14 @@ jobs:
           <body>
             <div class="container">
               <h1>Claude Code Mission Control</h1>
-              <p>Real-time dashboard for monitoring and managing the Claude Code ecosystem &mdash; agents, MCP servers, skills, teams, and usage analytics.</p>
+              <p>Local web dashboard for Claude Code: agents, MCP servers, skills, teams, live tool events and estimated token costs.</p>
               <a href="https://github.com/aptsalt/claude-dashboard" class="cta">View on GitHub</a>
 
               <img src="docs/screenshots/01-ecosystem-light.png" alt="Ecosystem Visualization" class="hero-img">
 
               <h2>Features</h2>
               <ul class="features">
-                <li><strong>Ecosystem Visualization</strong> &mdash; Canvas-based 3D vector space with breathing/vibration physics for all ecosystem entities</li>
+                <li><strong>Ecosystem Visualization</strong> &mdash; Animated 2D canvas of agents, MCP servers, skills and teams</li>
                 <li><strong>Dashboard Charts</strong> &mdash; Tool distribution, cost breakdown, session patterns, daily activity, model usage, hour heatmap</li>
                 <li><strong>Agent Roster</strong> &mdash; Kanban board to activate/deactivate agents with live event feed</li>
                 <li><strong>MCP Servers</strong> &mdash; Toggle servers on/off, view connections and recent tool invocations</li>
@@ -114,7 +114,8 @@ jobs:
 
               <h2>Setup</h2>
               <p>Clone the repo and run locally:</p>
-              <pre><code>npm install
+              <pre><code>npm ci
+          npm run registry
           npm run dev    # http://localhost:3457</code></pre>
               <p style="margin-top: 1rem;">Configure Claude Code hooks to POST events to <code>http://localhost:3457/api/events</code>.</p>
 
