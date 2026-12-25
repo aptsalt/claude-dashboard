@@ -72,8 +72,8 @@ jobs:
                 <li><strong>Agent Roster</strong> &mdash; Kanban board to activate/deactivate agents with live event feed</li>
                 <li><strong>MCP Servers</strong> &mdash; Toggle servers on/off, view connections and recent tool invocations</li>
                 <li><strong>Skills &amp; Teams</strong> &mdash; Browse slash commands and team configurations</li>
-                <li><strong>Analytics</strong> &mdash; Token optimization, cache hit rates, ecosystem health</li>
-                <li><strong>Live Feed</strong> &mdash; Real-time event stream with type filters</li>
+                <li><strong>Analytics</strong> &mdash; Estimated Opus vs Sonnet cost, cache hit rates, daily snapshots</li>
+                <li><strong>Live Feed</strong> &mdash; Event stream polled every 2 seconds, with type filters</li>
                 <li><strong>Light/Dark Theme</strong> &mdash; Claude.ai-inspired warm cream palette with dark mode toggle</li>
               </ul>
 

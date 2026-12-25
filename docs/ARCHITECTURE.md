@@ -107,5 +107,5 @@ page.tsx fetchAll() every 10s:
 Events flow into:
   - Home view ecosystem viz (activity levels, edges)
   - Agents/MCP/Skills "Done" kanban columns (last 30 min)
-  - Live view (real-time feed)
+  - Live view (feed polled every 2s)
 ```

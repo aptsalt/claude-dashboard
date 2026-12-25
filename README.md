@@ -13,7 +13,7 @@ A local web dashboard for Claude Code: it reads your `~/.claude/` directory and 
 - **Skills & Commands** — Browse all registered slash commands with descriptions.
 - **Team Templates** — View team configurations with member roles. Track active team instances.
 - **Analytics** — Estimated Opus vs Sonnet cost, cache hit rates, daily snapshots, configuration summary.
-- **Live Feed** — Real-time event stream with filters by event type (START, END, EXEC, DONE, ERROR, PROMPT, COMPACT).
+- **Live Feed** — Event stream, polled every 2 seconds, with filters by event type (START, END, EXEC, DONE, ERROR, PROMPT, COMPACT).
 - **Settings** — Configuration counts and a `~/.claude/CLAUDE.md` viewer.
 - **Light/Dark Theme** — Toggle between a warm cream Claude.ai-inspired light theme and a dark theme.
 
