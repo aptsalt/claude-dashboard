@@ -11,7 +11,7 @@ export function SettingsView({ registry }: { registry: AgentRegistry }) {
       const res = await fetch("/api/settings");
       if (res.ok) {
         const data = await res.json();
-        setClaudeMd(data.claudeMd || null);
+        setClaudeMd(data.claudeMd ?? "");
       }
     } catch {
       // silent
@@ -49,7 +49,9 @@ export function SettingsView({ registry }: { registry: AgentRegistry }) {
               {claudeMd}
             </pre>
           ) : (
-            <p className="text-base text-center py-8" style={{ color: 'var(--d-text-muted)' }}>Loading...</p>
+            <p className="text-base text-center py-8" style={{ color: 'var(--d-text-muted)' }}>
+              {claudeMd === null ? "Loading..." : "No ~/.claude/CLAUDE.md found"}
+            </p>
           )}
         </div>
       </div>

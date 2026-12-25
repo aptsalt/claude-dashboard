@@ -1,4 +1,4 @@
-import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, copyFileSync, unlinkSync } from "fs";
+import { readFileSync, existsSync, readdirSync, statSync, writeFileSync, copyFileSync, mkdirSync, renameSync } from "fs";
 import { join } from "path";
 import { MODEL_PRICING, type ModelFamily } from "./pricing";
 
@@ -7,6 +7,7 @@ const CLAUDE_DIR = join(HOME, ".claude");
 const CLAUDE_JSON = join(HOME, ".claude.json");
 const REGISTRY_PATH = join(CLAUDE_DIR, "agent-registry.json");
 const AGENTS_DIR = join(CLAUDE_DIR, "agents");
+const DISABLED_AGENTS_DIR = join(CLAUDE_DIR, "agents-disabled");
 
 export interface DailyActivity {
   date: string;
@@ -96,6 +97,28 @@ export function getStatsCache(): StatsCache | null {
 export function getMcpServers(): Record<string, McpServer> {
   const config = safeReadJson<Record<string, unknown>>(CLAUDE_JSON, {});
   return (config.mcpServers as Record<string, McpServer>) || {};
+}
+
+/**
+ * Strips everything that commonly carries credentials (args, env, headers,
+ * URL user info and query string) before a server config leaves the machine's disk.
+ */
+export function publicMcpServers(servers: Record<string, McpServer>): Record<string, McpServer> {
+  return Object.fromEntries(
+    Object.entries(servers).map(([name, { type, command, url }]) => [
+      name,
+      { type: type ?? (url ? "http" : "stdio"), command, url: url && stripUrlSecrets(url) },
+    ])
+  );
+}
+
+function stripUrlSecrets(url: string): string {
+  try {
+    const { origin, pathname } = new URL(url);
+    return origin + pathname;
+  } catch {
+    return "";
+  }
 }
 
 export function getAgents(): AgentConfig[] {
@@ -319,7 +342,10 @@ export function activateAgent(agentId: string): { success: boolean; error?: stri
 
   const destPath = join(AGENTS_DIR, agent.filename);
   try {
-    copyFileSync(sourcePath, destPath);
+    mkdirSync(AGENTS_DIR, { recursive: true });
+    // A disabled agent is moved back; a catalogue agent is copied so the catalogue keeps it.
+    if (agent.source === DISABLED_AGENTS_DIR) renameSync(sourcePath, destPath);
+    else copyFileSync(sourcePath, destPath);
     // Move agent from available to active in registry
     registry.agents.available = registry.agents.available.filter((a) => a.id !== agentId);
     registry.agents.active.push({ ...agent, status: "active", source: AGENTS_DIR });
@@ -339,10 +365,12 @@ export function deactivateAgent(agentId: string): { success: boolean; error?: st
 
   const filePath = join(AGENTS_DIR, agent.filename);
   try {
-    if (existsSync(filePath)) unlinkSync(filePath);
+    // Move the file aside instead of deleting it: it may be the only copy.
+    mkdirSync(DISABLED_AGENTS_DIR, { recursive: true });
+    if (existsSync(filePath)) renameSync(filePath, join(DISABLED_AGENTS_DIR, agent.filename));
     // Move agent from active to available in registry
     registry.agents.active = registry.agents.active.filter((a) => a.id !== agentId);
-    registry.agents.available.push({ ...agent, status: "available" });
+    registry.agents.available.push({ ...agent, status: "available", source: DISABLED_AGENTS_DIR });
     writeFileSync(REGISTRY_PATH, JSON.stringify(registry, null, 2));
     return { success: true };
   } catch (err) {
@@ -352,7 +380,8 @@ export function deactivateAgent(agentId: string): { success: boolean; error?: st
 
 export function toggleMcpServer(name: string, enabled: boolean): { success: boolean; error?: string } {
   try {
-    const config = safeReadJson<Record<string, unknown>>(CLAUDE_JSON, {});
+    // Throws on a missing or unparsable file, so a bad read can never overwrite it.
+    const config = JSON.parse(readFileSync(CLAUDE_JSON, "utf-8")) as Record<string, unknown>;
     const servers = (config.mcpServers || {}) as Record<string, unknown>;
     const disabledKey = "_disabled_mcpServers";
     const disabled = (config[disabledKey] || {}) as Record<string, unknown>;

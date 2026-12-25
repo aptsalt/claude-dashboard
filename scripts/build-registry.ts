@@ -5,6 +5,7 @@ const HOME = process.env.HOME || process.env.USERPROFILE || "";
 const CLAUDE_DIR = join(HOME, ".claude");
 const ZOOM_AGENTS = join(HOME, "Documents", "Zoom", ".claude", "agents");
 const ACTIVE_AGENTS = join(CLAUDE_DIR, "agents");
+const DISABLED_AGENTS = join(CLAUDE_DIR, "agents-disabled");
 const COMMANDS_DIR = join(CLAUDE_DIR, "commands");
 const TEMPLATES_DIR = join(CLAUDE_DIR, "team-templates");
 const OUTPUT = join(CLAUDE_DIR, "agent-registry.json");
@@ -154,13 +155,18 @@ function scanTeams(dir: string): TeamEntry[] {
 
 // Build registry
 const activeAgents = scanAgents(ACTIVE_AGENTS, "active");
-const availableAgents = scanAgents(ZOOM_AGENTS, "available");
+const availableAgents = [
+  ...scanAgents(DISABLED_AGENTS, "available"),
+  ...scanAgents(ZOOM_AGENTS, "available"),
+];
 const skills = scanSkills(COMMANDS_DIR);
 const teams = scanTeams(TEMPLATES_DIR);
 
 // Deduplicate: if an agent is in both active and available, keep active
 const activeIds = new Set(activeAgents.map(a => a.id));
-const dedupedAvailable = availableAgents.filter(a => !activeIds.has(a.id));
+const dedupedAvailable = availableAgents.filter(
+  (a, i) => !activeIds.has(a.id) && availableAgents.findIndex(b => b.id === a.id) === i
+);
 
 const registry = {
   version: 1,
@@ -175,6 +181,7 @@ const registry = {
   categories: [...new Set([...activeAgents, ...dedupedAvailable].map(a => a.category))].sort(),
 };
 
+mkdirSync(CLAUDE_DIR, { recursive: true });
 writeFileSync(OUTPUT, JSON.stringify(registry, null, 2));
 console.log(`Registry built: ${registry.agents.totalCount} agents, ${skills.length} skills, ${teams.length} teams`);
 console.log(`Categories: ${registry.categories.length}`);
